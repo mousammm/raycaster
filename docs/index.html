@@ -1,0 +1,220 @@
+<!doctypehtml>
+<html lang=en>
+<head>
+    <meta charset=UTF-8>
+    <meta name="darkreader-lock">
+    <meta name="darkreader-lock" content="true">
+    <link rel="stylesheet" href="reset.css">
+</head>
+<body>
+    <header>
+        <h1>Raycaster using (DDA)<a href=https://github.com/mousammm/raycaster>(source)</a></h1>
+    </header>
+    <canvas id=my-game-canvas oncontextmenu=event.preventDefault() tabindex=-1></canvas>
+
+<h2>Links</h2>
+<ul>
+    <li><a href="https://lodev.org" target="_blank" rel="noopener noreferrer">Lode's Computer Graphics Tutorial </a>.</li>
+    <li><a href="https://youtu.be/NbSee-XM7WA?si=JStkrK_DNMAEPNnh" target="_blank" rel="noopener noreferrer">DDA algo by @javidx9 </a>.</li>
+</ul>
+
+<h2>Globals</h2>
+<pre>
+#define SCREEN_WIDTH    640
+#define SCREEN_HEIGHT   480 
+#define MAP_WIDTH       8
+#define MAP_HEIGHT      8
+
+int worldMap[MAP_HEIGHT][MAP_WIDTH] = {
+  {1,1,1,1,1,1,1,1},
+  {1,0,0,0,0,0,0,1},
+  {1,0,1,1,0,1,0,1},
+  {1,0,0,0,0,0,0,1},
+  {1,0,0,0,0,1,0,1},
+  {1,0,1,0,0,0,0,1},
+  {1,0,0,0,0,0,0,1},
+  {1,1,1,1,1,1,1,1}
+};
+
+float posX   = 3.5f,  posY   = 3.5f;  // Player pos in map cordinates
+float dirX   = -1.0f, dirY   = 0.0f;  // Player look direction vector
+float planeX = 0.0f,  planeY = 0.66f; // Camera plane vector perpendicular to look direction
+
+/*
+         dir + plane                              
+             |                                    
+             |                                    
+             |----- pos (-1, 0)                   
+             |                                    
+             |                                    
+         dir - plane                              
+
+  The camera plane is tied to the look direction (dir). If the player is looking left (-1, 0),
+  it makes sense for the camera plane to be perpendicular along the Y-axis: (0, tan(FOV / 2)).
+  
+  Why tan(FOV / 2)? 
+  Because the ratio of the plane length to the direction vector length (1.0) determines the FOV.
+  This maps screen X-coordinates (0 to 639) to a normalized range (-1 to +1) via cameraX.
+
+  NOTE: in computer graphic we flip the y axis!
+
+                    3PI/2 (up) -1
+                      |
+                      |
+                      |
+-1(left) PI <------ player -------> 0 or 2PI (right) +1
+                      |
+                      |
+                      |
+                    PI/2 (down) +1
+*/
+</pre>
+
+<h2>Controls</h2>
+<pre>
+float dt = get_delta_time();
+float moveSpeed = dt * 4.0f;
+float rotSpeed  = dt * 3.0f;
+
+if (W)) {
+    if (worldMap[(int)posY][(int)(posX + dirX * moveSpeed)] == 0) posX += dirX * moveSpeed;
+    if (worldMap[(int)(posY + dirY * moveSpeed)][(int)posX] == 0) posY += dirY * moveSpeed;
+}
+if (S) {
+    if (worldMap[(int)posY][(int)(posX - dirX * moveSpeed)] == 0) posX -= dirX * moveSpeed;
+    if (worldMap[(int)(posY - dirY * moveSpeed)][(int)posX] == 0) posY -= dirY * moveSpeed;
+}
+if (A) {
+    float oldDirX = dirX;
+    dirX = dirX * cosf(rotSpeed) - dirY * sinf(rotSpeed);
+    dirY = oldDirX * sinf(rotSpeed) + dirY * cosf(rotSpeed);
+    float oldPlaneX = planeX;
+    planeX = planeX * cosf(rotSpeed) - planeY * sinf(rotSpeed);
+    planeY = oldPlaneX * sinf(rotSpeed) + planeY * cosf(rotSpeed);
+}
+if (D) { // same as A but -rotSpeed  }
+/*
+ * Player Rotation (A / D keys)
+ * Both A and D use the standard 2D rotation matrix formula:
+ *   x' = x * cos(θ) - y * sin(θ)
+ *   y' = x * sin(θ) + y * cos(θ)
+ *
+ * Why rotate BOTH dir and plane?
+ * Because the camera plane must always remain strictly perpendicular to the 
+ * look direction (dir) to maintain a consistent Field of View (FOV) without distortion.
+ */
+</pre>
+
+<h2>DDA</h2>
+<pre>
+for (int x = 0; x < SCREEN_WIDTH; ++x) {
+    /*
+     * Map screen X coordinate [0, SCREEN_WIDTH] to normalized camera space [-1.0, +1.0]:
+     * - x / SCREEN_WIDTH -> [ 0.0,  1.0] (normalize to unit range)
+     * - * 2.0            -> [ 0.0,  2.0] (stretch to width of 2)
+     * - - 1.0            -> [-1.0, +1.0] (shift so 0 is dead center)
+     */
+    float cameraX = 2.0f * (float)x / (float)SCREEN_WIDTH - 1.0f;
+
+    /*
+     * Calculate the ray direction for the current vertical screen column:
+     * - cameraX = -1 -> dir - plane (left edge of FOV)
+     * - cameraX =  0 -> dir         (center of screen / straight ahead)
+     * - cameraX = +1 -> dir + plane (right edge of FOV)
+     * 
+     * Why? Scaling the perpendicular camera plane by cameraX evenly fans rays 
+     * across the player's field of view without needing expensive trig (sin/cos) per column.
+     */
+    float rayDirX = dirX + planeX * cameraX;
+    float rayDirY = dirY + planeY * cameraX;
+
+    // Current grid square the ray is in (truncated float position)
+    int mapX = (int)posX;
+    int mapY = (int)posY;
+
+    /*
+     * Distance the ray must travel to cross 1 full grid unit in X or Y.
+     * Why 1e30f? Avoids division-by-zero when a ray runs strictly parallel to an axis.
+     */
+    float deltaDistX = (rayDirX == 0) ? 1e30f : fabsf(1.0f / rayDirX);
+    float deltaDistY = (rayDirY == 0) ? 1e30f : fabsf(1.0f / rayDirY);
+
+    float sideDistX, sideDistY; // Distance from player's exact position to the first grid line
+    int stepX, stepY;           // Direction to step in the grid (-1 or +1)
+    int hit = 0;                // Flag indicating if a wall was hit
+    int side;                   // 0 = vertical grid line hit (N/S wall), 1 = horizontal grid line hit (E/W wall)
+
+    /*
+     * Calculate initial step direction and distance to the very first grid boundary.
+     * Why? The player rarely stands on an exact integer grid line, so the first step 
+     * is almost always a fraction of deltaDist.
+     */
+    if (rayDirX < 0) {
+        stepX = -1;
+        sideDistX = (posX - mapX) * deltaDistX;
+    } else {
+        stepX = 1;
+        sideDistX = (mapX + 1.0f - posX) * deltaDistX;
+    }
+
+    if (rayDirY < 0) {
+        stepY = -1;
+        sideDistY = (posY - mapY) * deltaDistY;
+    } else {
+        stepY = 1;
+        sideDistY = (mapY + 1.0f - posY) * deltaDistY;
+    }
+
+    /*
+     * DDA (Digital Differential Analysis) Loop:
+     * Always advance along whichever axis has the shorter cumulative distance (sideDist).
+     * Why? This guarantees the ray checks every single grid cell along its path in exact order,
+     * preventing it from skipping thin corners.
+     */
+    while (hit == 0) {
+        if (sideDistX < sideDistY) {
+            sideDistX += deltaDistX;
+            mapX += stepX;
+            side = 0;
+        } else {
+            sideDistY += deltaDistY;
+            mapY += stepY;
+            side = 1;
+        }
+
+        // Stop stepping once the ray enters a non-empty map tile
+        if (worldMap[mapY][mapX] > 0) hit = 1;
+    }
+
+    /*
+     * Calculate perpendicular distance from the camera plane to the wall.
+     * Why subtract deltaDist? The DDA loop added one extra step after hitting the wall.
+     * Why perpendicular instead of Euclidean distance? Using Euclidean distance causes a 
+     * "fisheye" distortion where straight walls appear curved at the edges of the screen.
+     */
+    float perpWallDist;
+    if (side == 0) perpWallDist = (sideDistX - deltaDistX);
+    else           perpWallDist = (sideDistY - deltaDistY);
+
+    // Project 3D distance onto 2D screen height (closer walls appear taller)
+    int lineHeight = (int)(SCREEN_HEIGHT / perpWallDist);
+
+    // Center the wall slice vertically on the screen and clamp to screen bounds
+    int drawStart = -lineHeight / 2 + SCREEN_HEIGHT / 2;
+    if (drawStart < 0) drawStart = 0;
+    int drawEnd = lineHeight / 2 + SCREEN_HEIGHT / 2;
+    if (drawEnd >= SCREEN_HEIGHT) drawEnd = SCREEN_HEIGHT - 1;
+
+    /*
+     * Fake directional lighting: darken horizontal wall hits (side == 1)
+     * Why? Giving perpendicular walls different brightness creates contrast, 
+     * making 90-degree corners clearly visible without textures.
+     */
+    uint32_t wallColor = (side == 1) ? DARKRED : RED;
+    DrawLine(x, drawStart, x, drawEnd, wallColor);  // draw the vertical wall slice for column x
+}
+</pre>
+
+    <script>var Module={canvas:document.getElementById("my-game-canvas"),print:function(n){console.log(n)},printErr:function(n){console.error(n)}}</script><script async src=index.js></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+:root {
+  color-scheme: dark;
+  --darkreader-neutral-background: #181a1b;
+  --darkreader-neutral-text: #e8e6e3;
+  --darkreader-selection-background: #004daa;
+  --darkreader-selection-text: #e8e6e3;
+  --darkreader-border-color: #8c8273;
+  --darkreader-surface-background: #1e2021;
+  --darkreader-link-color: #3391ff;
+  --darkreader-link-visited: #b88cff;
+}
+
+::selection {
+  background-color: var(--darkreader-selection-background);
+  color: var(--darkreader-selection-text);
+}
+
+html,
+body {
+  background-color: var(--darkreader-neutral-background);
+  color: var(--darkreader-neutral-text);
+  border-color: var(--darkreader-border-color);
+}
+
+pre,
+code {
+  padding: 10px;
+  background-color: var(--darkreader-surface-background);
+  color: var(--darkreader-neutral-text);
+  border: 1px solid var(--darkreader-border-color);
+  border-radius: 4px;
+}
+
+a {
+  color: var(--darkreader-link-color);
+}
+
+a:visited {
+  color: var(--darkreader-link-visited);
+}
+
+input,
+textarea,
+select,
+button {
+  background-color: var(--darkreader-surface-background);
+  color: var(--darkreader-neutral-text);
+  border: 1px solid var(--darkreader-border-color);
+}
+
+hr,
+table,
+th,
+td {
+  border-color: var(--darkreader-border-color);
+}
